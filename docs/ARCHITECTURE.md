@@ -1,4 +1,4 @@
-# NerdaTrack — Architecture
+# NerdaTrack - Architecture
 
 NerdaTrack converts keyboard + mouse input into hand/finger bone poses and
 streams them to VNyan over the VMC protocol. This doc explains the pipeline,
@@ -13,31 +13,31 @@ evdev /dev/input  ->  InputCapture   ->  Tracker  ->  VMCClient  ->  VNyan
                                    +-> desk.py (desk-space model)
 ```
 
-1. **`capture.py` — `InputCapture`**
+1. **`capture.py` - `InputCapture`**
    Discovers keyboards (EV_KEY devices that have letter keys) and mice
    (EV_REL/EV_ABS motion + `BTN_MOUSE`) via `python-evdev`. `poll(timeout)`
    dispatches:
-   - `KeyEvent(code, down)` — an EV_KEY code (the *physical* key, US/ANSI-centric).
-   - `MouseMotion(dx, dy)` — relative mouse motion; for absolute touchpad
+   - `KeyEvent(code, down)` - an EV_KEY code (the *physical* key, US/ANSI-centric).
+   - `MouseMotion(dx, dy)` - relative mouse motion; for absolute touchpad
      devices the code diffs consecutive ABS_X/ABS_Y samples to get a delta.
-   - `MouseButton(code, down)` — EV_KEY codes >= `BTN_MOUSE` (reserved for gestures).
-   It **never** `grab()`s a device — passive observation only.
+   - `MouseButton(code, down)` - EV_KEY codes >= `BTN_MOUSE` (reserved for gestures).
+   It **never** `grab()`s a device - passive observation only.
 
-2. **`fingermap.py` — which finger**
+2. **`fingermap.py` - which finger**
    A `code -> finger` table for the chosen physical layout (`us-ansi` for now).
    The split runs down the center gap of the board; the shared index-finger keys
    (Y H N B / R T / F G / V B) default to one side and are overridable per key.
    Fingers are `left_*` / `right_*` of `{pinky,ring,middle,index,thumb}` plus
    `none`.
 
-3. **`pose.py` — hand/finger pose model**
+3. **`pose.py` - hand/finger pose model**
    Each finger is three bones (Proximal/Intermediate/Distal). A **rest**
    quaternion (neutral typing posture) is held per bone; when a finger is
    active, a **press** rotation (local-frame flexion) is composed on and
    slerped in by the finger's 0..1 press amount. Quaternions are `(x,y,z,w)`.
    The wrist and arm bones are driven by the desk model (next section).
 
-4. **`main.py` — `Tracker` + run loop**
+4. **`main.py` - `Tracker` + run loop**
    Tracks which keys are held and each frame (`fps`) produces
    `bone -> (position, quaternion)` plus a tracker dict, and sends it.
    Press attack/release are time-based ramps so fingers don't snap.
@@ -58,7 +58,7 @@ evdev /dev/input  ->  InputCapture   ->  Tracker  ->  VMCClient  ->  VNyan
      (`nerdatrack_keyboard`, orientation = desk rotation + 7.6° tilt toward
      the user) for in-avatar alignment.
 
-5. **`vmc.py` — VMC/OSC sender**
+5. **`vmc.py` - VMC/OSC sender**
    Encodes `/VMC/Ext/Bone/Pos <name> px py pz qx qy qz qw` and
    `/VMC/Ext/Tra/Pos <name> px py pz qx qy qz qw` (hand-rolled OSC, stdlib
    only), bundles into `#bundle` datagrams kept under 1400 bytes, and sends
@@ -69,20 +69,20 @@ evdev /dev/input  ->  InputCapture   ->  Tracker  ->  VMCClient  ->  VNyan
 VMC is OSC over UDP. VNyan exposes **4 independent VMC receivers**, each on its
 own port, each with per-body-part tracking sliders and smoothing. Other
 tracking layers (phone, webcam, LeapMotion, MediaPipe) can override the bones
-they also claim — **Leap Motion is observed to win over VMC** when it sees
+they also claim - **Leap Motion is observed to win over VMC** when it sees
 hands, so disable Leap's hand tracking for NerdaTrack-driven hands.
 
 Messages we send:
-- `/VMC/Ext/Bone/Pos <boneName:str> <px> <py> <pz> <qx> <qy> <qz> <qw>` — the
+- `/VMC/Ext/Bone/Pos <boneName:str> <px> <py> <pz> <qx> <qy> <qz> <qw>` - the
   workhorse. `boneName` is a Unity `HumanBodyBones` string (e.g.
   `LeftIndexProximal`). Finger bones normally keep position at 0; the
   quaternion drives the motion. Wrists carry a small position offset that
   seats the hand at its desk target.
-- `/VMC/Ext/Tra/Pos <name:str> <px> <py> <pz> <qx> <qy> <qz> <qw>` — a named
+- `/VMC/Ext/Tra/Pos <name:str> <px> <py> <pz> <qx> <qy> <qz> <qw>` - a named
   tracker; VNyan maps it to a tracker slot (Tracker Mapping) and a prop can
   be linked to it. We use it for the black keyboard rectangle.
-- `/VMC/Ext/Root/Pos "root" ...` — optional, off by default.
-- `/VMC/Ext/OK <int>` — handshake/ack, sent once at start.
+- `/VMC/Ext/Root/Pos "root" ...` - optional, off by default.
+- `/VMC/Ext/OK <int>` - handshake/ack, sent once at start.
 
 Bundle framing: a `#bundle` is a 4-byte-padded `"#bundle"`, an 8-byte
 (timestamp) header, then for each message a 4-byte big-endian **length**
@@ -112,21 +112,21 @@ rest, (c) you flex each finger, it records the press deltas.
 
 ## Roadmap / known limitations (current)
 
-- **Single layout** — `us-ansi` only. ISO/60%/75% variants are just more table
+- **Single layout** - `us-ansi` only. ISO/60%/75% variants are just more table
   data; the registry (`LAYOUTS`) is ready to accept them.
-- **No calibration tool** — rest pose is defaults until the calibration utility
+- **No calibration tool** - rest pose is defaults until the calibration utility
   lands. The desk transform is calibrated by eye against the keyboard
   rectangle (README, "The desk model").
-- **Per-key position is not sent** — we send *which finger*, not *where on the
+- **Per-key position is not sent** - we send *which finger*, not *where on the
   keyboard*, because VNyan finger tracking is orientation-driven, not
   position-driven.
-- **Buttons are a no-op** — mouse buttons are captured but not yet used
+- **Buttons are a no-op** - mouse buttons are captured but not yet used
   (future: open/close hand, thumb gestures).
-- **Single keyboard/mouse set** — picks the first matching devices; multi-device
+- **Single keyboard/mouse set** - picks the first matching devices; multi-device
   selection is a config tweak away.
-- **Leap Motion conflict** — while Leap sees hands it overrides the VMC hands.
+- **Leap Motion conflict** - while Leap sees hands it overrides the VMC hands.
   Run with Leap's hand tracking off for the full NerdaTrack experience.
-- **Fire-and-forget UDP** — no retransmit/ack. Fine for real-time tracking
+- **Fire-and-forget UDP** - no retransmit/ack. Fine for real-time tracking
   (a dropped frame just costs one pose); add sequencing only if needed.
 
 ## Test strategy
