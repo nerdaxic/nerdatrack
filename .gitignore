@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+# per-machine calibration + runtime config
+calibration/
+*.calib.json
+config.toml
+!config.example.toml
+.nerdatrack/
+
+# per-machine tuning written by `nerdatrack --ui`
+desk.toml

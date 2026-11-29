@@ -1,0 +1,176 @@
+# NerdaTrack configuration (copy to config.toml and edit).
+# Machine-local: config.toml is git-ignored; this example is not.
+
+# Keyboard layout (physical variant). Currently: us-ansi
+keyboard_layout = "us-ansi"
+
+# Where VNyan's VMC receiver is listening (the streaming machine).
+# Must match one of VNyan's 4 "VMC Receivers" ports (Settings -> Tracking -> VMC Receivers).
+host = "127.0.0.1"
+port = 39539
+
+# Send cadence (frames per second).
+fps = 60
+
+# Enable mouse-driven right-hand motion (off = hands stay at their homes,
+# only fingers move).
+mouse_enabled = true
+
+# --- Desk model ----------------------------------------------------------------
+# Desk space: origin at the keyboard centre, +x right, +y toward the monitor,
+# +z up, units in millimetres. The table is flat, so everything sits at z=0
+# except the keyboard's surface tilt.
+#
+# All values below are placeholders for a full-size ANSI setup. Calibrate by
+# lining up the black keyboard rectangle with your avatar (see README,
+# "Calibrating the desk") — the hands use the same transform, so once the
+# rectangle is right, the hands are right.
+[desk]
+# Keyboard position and size (origin is its centre, so usually 0/0).
+keyboard_x = 0.0
+keyboard_y = 0.0
+keyboard_tilt_deg = 7.6    # surface tilted toward the user
+keyboard_w = 420.0         # Caps Lock -> numpad +, mm (full size incl. numpad)
+keyboard_d = 120.0         # Pause -> right arrow, mm
+# Mousepad centre and size, mm from the keyboard centre.
+mouse_x = 330.0            # mouse centre: 12 cm right of the keyboard's right edge
+mouse_y = -70.0            # ... and 7 cm toward you from the keyboard centre line
+mouse_w = 240.0
+mouse_d = 260.0
+# Where the mouse rests on the pad, relative to pad centre.
+mouse_rest_x = 0.0
+mouse_rest_y = 0.0
+# Hand home positions = where the WRIST rests, mm from the keyboard centre
+# (full-size ANSI: centre is around Enter). Left pinky over Shift/Ctrl, index
+# at E; right index at P, ring over Backspace. Hands return here after typing.
+left_hand_x = -170.0
+left_hand_y = -90.0
+right_hand_x = 25.0
+right_hand_y = -90.0
+wrist_z = 35.0            # wrist height above the table, mm
+mouse_wrist_back = 70.0   # on the mouse, the wrist sits this far behind it
+numpad_hand_x = 160.0     # right wrist when typing on the numpad (middle over 5)
+numpad_hand_y = -90.0
+# Moving the right hand between keyboard, numpad and mouse is a timed arc:
+# eased in/out, lifted over the keys, hand shape blending along the way.
+# Minimum-jerk profile: fast in the middle, soft start and stop.
+move_ms = 110.0           # base travel time
+move_ms_per_100mm = 35.0  # + this per 100 mm of distance
+lift_mm = 30.0            # peak lift mid-move
+
+# Typing motion: the wrist follows the fingers toward the key being pressed
+# (number row pulls the hand up the board, Enter pulls it right) and dips
+# slightly while a key is held, then relaxes back to the home position.
+reach = 0.55              # share of finger travel the wrist follows
+reach_max_mm = 55.0
+key_dip_mm = 4.0
+reach_in_ms = 55.0        # time constant toward a key
+reach_out_ms = 220.0      # relax back after typing
+reach_return_ms = 0.0     # 0 = hand stays over the last key; >0 = drift home after this idle time
+arrows_hand_x = 105.0     # right wrist on the arrow keys (index Left, middle Down, ring Right)
+arrows_hand_y = -125.0
+
+# Natural wrist: hand partly follows the forearm instead of pointing dead
+# ahead, turns toward sideways reaches, and rolls thumbs-up a little.
+wrist_follow = 0.45       # 0 = straight ahead, 1 = in line with the forearm
+wrist_roll_deg = 12.0     # flip the sign if the hands roll the wrong way
+reach_yaw = 0.35          # deg of hand turn per mm of sideways reach
+
+# Thumb tuck: when the wrists get close (typing mid-board), both thumbs
+# swing toward the index fingers so they don't pass through each other.
+thumb_tuck_deg = 35.0     # flip the sign if the thumbs swing outward
+thumb_tuck_far_mm = 200.0 # wrist gap where tucking starts
+thumb_tuck_near_mm = 110.0 # wrist gap for the full tuck
+
+# Mouse hand: fingers drape over the mouse, palm rolls thumb-up, and
+# left/right clicks press the index/middle finger by click_depth.
+mouse_grip = 1.0
+mouse_roll_deg = 12.0     # flip the sign if the hand rolls the wrong way
+click_depth = 0.35
+typing_curl = 1.0         # natural finger arch on the keyboard (0 = flat, 2 = claw)
+# If the mouse hand rises/sinks as you move the mouse forward/back, the
+# avatar's sitting pose leans: tilt the arm solution to match (+ = forward).
+body_pitch_deg = 0.0
+# Mouse moves come from the wrist first: the forearm stays put while the
+# mouse is within this range (mm, +/-) and the hand pivots toward it; beyond
+# it the forearm follows.
+wrist_range_x = 45.0
+wrist_range_y = 20.0
+mouse_gain = 1.0          # mouse hand travel multiplier; raise for more pronounced motion
+wheel_depth = 0.25        # index flick per scroll-wheel notch
+wheel_ms = 110.0
+
+# Arms are solved with inverse kinematics: shoulder -> elbow -> wrist target.
+# Shoulder joints in desk mm (x right, y toward monitor, z up). Defaults
+# reproduce the measured posture at the left home: upper arm ~20 deg forward
+# of vertical, forearm ~10 deg below horizontal.
+left_shoulder = [-250.0, -445.0, 357.0]
+right_shoulder = [130.0, -445.0, 357.0]
+upper_arm_len = 290.0     # shoulder -> elbow, mm
+forearm_len = 260.0       # elbow -> wrist, mm
+# Direction the elbows point (out, toward you, down). Flip the x sign if the
+# elbows tuck inward.
+left_elbow_pole = [-0.35, -0.2, -1.0]
+right_elbow_pole = [0.35, -0.2, -1.0]
+# Extra local hand rotation, Euler degrees, for per-avatar tweaks.
+left_hand_rot = [0.0, 0.0, 0.0]
+right_hand_rot = [0.0, 0.0, 0.0]
+# Hand smoothing (0 = raw, 1 = frozen).
+hand_lerp = 0.25
+# Mouse counts -> desk mm (~1000 DPI is 0.0254). Flip dy_sign if the avatar's
+# hand moves the wrong way. Tiny drift under the deadzone does not pull the
+# right hand back from the keyboard.
+mouse_mm_per_count = 0.0254
+mouse_dy_sign = -1.0
+mouse_deadzone_mm = 8.0
+# Send the black keyboard rectangle as a VMC tracker (link it to a prop in
+# VNyan's Tracker Mapping to use it for alignment). The mousepad outline is
+# optional.
+send_keyboard_tracker = true
+send_mousepad_tracker = false
+tracker_name = "nerdatrack_keyboard"
+
+# One transform maps the whole desk into avatar space (metres, +y up).
+# Tune these until the keyboard rectangle matches the real keyboard on the
+# avatar, then leave them alone.
+[desk.transform]
+origin_x = 0.0     # avatar-space x of the keyboard centre
+origin_y = 0.55    # desk height, m
+origin_z = 0.60    # how far in front of the avatar the keyboard sits, m
+yaw_deg = 0.0      # desk rotation around the vertical axis
+mirror_x = false   # flip left/right if the hands look mirrored
+scale = 1.0        # desk mm -> avatar m
+
+# --- Finger press dynamics ---------------------------------------------------
+# How fast a finger reaches "pressed" / returns to rest (milliseconds).
+press_attack_ms = 45
+press_release_ms = 70
+
+# --- Per-model calibration ---------------------------------------------------
+# Rest pose + press offsets captured for your specific avatar. Optional;
+# without it, fingers use built-in defaults (calibrate for best results).
+calibration_file = ""
+
+# Per-key finger overrides, keyed by evdev code or name.
+# TOML 1.0 rule: keys inside the inline table must be BARE (no quotes).
+# Example: make the shared key Y use your LEFT index instead of the default.
+# key_overrides = { 21 = "left_index" }   # 21 = KEY_Y
+key_overrides = {}
+
+# Also send a /VMC/Ext/Root/Pos each frame (usually unnecessary).
+send_root = false
+
+# Ignore machine-injected typing (dictation like vocalinux, text expanders,
+# macros) so the avatar doesn't spasm while a tool types for you. Injected
+# keys arrive a few ms apart, which humans can't do. When `burst_keys`
+# keydowns in a row are each < `burst_gap_ms` apart, fingers are muted until
+# the keyboard has been quiet for `burst_quiet_ms`.
+burst_filter = true
+burst_gap_ms = 25
+burst_keys = 3
+burst_quiet_ms = 300
+
+# Stop sending after this many seconds without keyboard/mouse input, so VNyan
+# drops this source and puts the hands back to its own default pose instead
+# of freezing them mid-typing. Any input (or tuner change) resumes. 0 = never.
+idle_timeout_s = 10.0
