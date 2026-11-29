@@ -23,7 +23,7 @@ mouse_enabled = true
 #
 # All values below are placeholders for a full-size ANSI setup. Calibrate by
 # lining up the black keyboard rectangle with your avatar (see README,
-# "Calibrating the desk") — the hands use the same transform, so once the
+# "Calibrating the desk") - the hands use the same transform, so once the
 # rectangle is right, the hands are right.
 [desk]
 # Keyboard position and size (origin is its centre, so usually 0/0).

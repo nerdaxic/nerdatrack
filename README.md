@@ -1,10 +1,12 @@
 # NerdaTrack
 
-**⚠️ Early alpha — tested on Arch Linux only.** Expect rough edges; the config and code are still moving.
+**A keylogger to animate your V-tubing avatar.**
 
-Turns your **keyboard + mouse** into **hand & finger tracking** for [VNyan](https://vnyan.net/) over the network, so your VTubing avatar's hands move when you type and move your mouse.
+I wanted my avatar to type when I type. So NerdaTrack reads your keyboard and mouse straight from the kernel, works out which finger hit which key, and sends the hand and finger poses to [VNyan](https://vnyan.net/) over the VMC protocol (OSC over UDP). No VNyan plugin needed, you point it at one of VNyan's built-in VMC receivers.
 
-It runs on the machine where you type (your Arch workstation) and sends the resulting bone poses to VNyan (on the streaming machine) using the **VMC protocol** (OSC over UDP). No VNyan plugin is needed — you point it at one of VNyan's built-in VMC receivers.
+**Early alpha, tested on Arch Linux only.** It works on my setup. Yours may find new ways to break it. Updates are not supposed to change how your avatar moves, though (see [Contributing](#contributing)).
+
+About the name: key presses only decide which finger moves. They are not saved or sent anywhere (`--debug` prints them to your own terminal, that's all). The only thing that leaves your machine is the avatar pose, to the VMC host you configured. The avatar itself does show what you type, which is [a known issue](#known-issues).
 
 ```
  your hands
@@ -17,10 +19,10 @@ It runs on the machine where you type (your Arch workstation) and sends the resu
 ```
 
 - **Which finger** a key uses is looked up from a table keyed by the *physical* evdev key code (touch-typing convention). Pressing `R` → left index finger → the avatar's left index finger flexes.
-- **Hand position** comes from a small desk model: the keyboard and mousepad sit at configured positions in desk space (mm), and the hands rest on them — left hand at its home keys, right hand at the mouse. Typing snaps the hand back to the keyboard home; mouse motion moves the right hand across the mousepad, and it stays where the mouse was left. A **black keyboard rectangle** is sent as a VMC tracker so you can line up the model with the avatar.
+- **Hand position** comes from a small desk model: the keyboard and mousepad sit at configured positions in desk space (mm), and the hands rest on them - left hand at its home keys, right hand at the mouse. Typing snaps the hand back to the keyboard home; mouse motion moves the right hand across the mousepad, and it stays where the mouse was left. A **black keyboard rectangle** is sent as a VMC tracker so you can line up the model with the avatar.
 - The result is a per-frame set of bone poses (fingers + wrists + arms) and the keyboard rectangle, sent as `/VMC/Ext/Bone/Pos` and `/VMC/Ext/Tra/Pos` messages, bundled into OSC datagrams under the MTU.
 
-It reads `/dev/input` directly (kernel level), so it works the same under **X11 and Wayland** (Hyprland, Sway, GNOME…) and never steals your input — it's a passive observer.
+It reads `/dev/input` directly (kernel level), so it works the same under **X11 and Wayland** (Hyprland, Sway, GNOME…) and never steals your input - it's a passive observer.
 
 ---
 
@@ -42,12 +44,10 @@ cd nerdatrack
 # python-evdev comes from pacman into the *system* Python, so the venv
 # needs --system-site-packages to see it.
 #
-# Use --no-deps: pip's resolver only knows about *its own* package index
-# (on this network a partial mirror that doesn't carry python-evdev) and
-# doesn't recognize pacman-provided distributions. The runtime dependency
-# is already satisfied by pacman, so just skip resolution. If you ever
-# run on a box without python-evdev, nerdatrack will tell you exactly
-# how to install it when you start it.
+# Use --no-deps: pip's resolver doesn't know about pacman-provided
+# packages and may fail to find python-evdev. It's already installed by
+# pacman, so skip resolution. If python-evdev is ever missing, nerdatrack
+# tells you how to install it when you start it.
 python -m venv --system-site-packages .venv
 source .venv/bin/activate
 pip install -e . --no-deps
@@ -66,7 +66,7 @@ That's the whole install. `nerdatrack` is now on your PATH (inside the venv).
 1. In VNyan open **Settings → Tracking → VMC Receivers**.
 2. Enable one of the four receivers and note **its port**.
 3. Turn that receiver's tracking sliders so it drives **hands/fingers** (and nothing you don't want it to).
-4. Important: if another tracking layer (phone tracker, webcam, LeapMotion) is also claiming the hand/finger bones, it can override this — in practice, **Leap Motion wins over VMC** when it sees your hands. For NerdaTrack-driven hands, turn Leap's hand tracking off (Settings → Tracking → Leap).
+4. If another tracking layer (phone tracker, webcam, UltraLeap) also claims the hand and finger bones, it can override this. In practice **UltraLeap wins over VMC** when it sees your hands. See [Known issues](#known-issues) for the workaround.
 5. Make sure UDP to that port isn't firewalled between the two machines.
 
 ## 3. Configure & run
@@ -91,7 +91,7 @@ Everything else has working defaults and is documented in the file. Then run:
 nerdatrack            # reads ./config.toml (or ~/.config/nerdatrack/config.toml)
 ```
 
-You'll see the detected keyboards/mice and the target it's sending to. **Type and move your mouse** — the avatar's fingers should follow. `Ctrl-C` stops it.
+You'll see the detected keyboards/mice and the target it's sending to. **Type and move your mouse** - the avatar's fingers should follow. `Ctrl-C` stops it.
 
 ### First-run check
 
@@ -124,7 +124,7 @@ If nothing moves in VNyan, work through this order:
 | `[desk] send_keyboard_tracker` / `tracker_name` | send the black keyboard rectangle as VMC tracker `nerdatrack_keyboard` |
 | `press_attack_ms` / `press_release_ms` | how fast fingers flex / relax |
 | `calibration_file` | per-avatar rest pose + press offsets (optional) |
-| `key_overrides` | remap individual keys to a different finger, e.g. `key_overrides = { 21 = "left_index" }` (bare keys — TOML 1.0 forbids quoted keys in inline tables) |
+| `key_overrides` | remap individual keys to a different finger, e.g. `key_overrides = { 21 = "left_index" }` (bare keys - TOML 1.0 forbids quoted keys in inline tables) |
 | `send_root` | also send a root position each frame (usually off) |
 | `burst_filter` (+ `burst_gap_ms`, `burst_keys`, `burst_quiet_ms`) | ignore machine-injected typing (dictation, macros): 3+ keydowns < 25 ms apart mute the fingers until 300 ms of quiet |
 
@@ -144,7 +144,7 @@ no login, so don't expose it to the network.
 
 ### The desk model & calibrating the black rectangle
 
-The hands don't float — they sit on a modelled desk. Desk space has its origin
+The hands don't float - they sit on a modelled desk. Desk space has its origin
 at the **keyboard centre**, +x right, +y toward the monitor, +z up, in
 **millimetres**; the table is flat (z = 0). One transform
 (`[desk.transform]`) maps that whole desk into the avatar's space (metres,
@@ -184,9 +184,9 @@ If NerdaTrack prints `WARNING: no permission to read …`, you're not in the
 group yet. Dictated text is typed at machine speed and is ignored by the
 burst filter, so the avatar's hands stay still while vocalinux types.
 
-"## Updating
+## Updating
 
-There are no releases yet; `main` is the latest version. To update:
+No releases yet, `main` is the latest version. To update:
 
 ```sh
 cd nerdatrack
@@ -196,17 +196,16 @@ pip install -e . --no-deps      # only needed if dependencies changed
 ```
 
 Your `config.toml` and `desk.toml` are untracked, so a pull never touches
-them. Updates are not supposed to change how your avatar behaves with an
-unchanged config (see [CONTRIBUTING.md](CONTRIBUTING.md)); if one does, please
-open an issue.
+them. An update should not change how your avatar behaves with the same
+config. If one does, that's a bug: open an issue.
 
 ## Known issues
 
-- **Privacy: your avatar's fingers can leak what you type.** Because the tracking is deterministic (each key always moves the same finger the same way), someone could in theory analyse the output video of your stream and work out which keys you pressed, including passwords. Tracked in [#1](https://github.com/nerdaxic/nerdatrack/issues/1). **Workaround:** don't show the avatar's fingers on stream while typing anything sensitive. Planned fix: add some randomisation so a key sometimes animates a neighbouring key's finger, which throws off reconstruction.
-- **VNyan's UltraLeap hand tracker overrides NerdaTrack.** If UltraLeap (Leap Motion) is enabled and it sees your hands, its data wins and this tracker's data is ignored (current VNyan versions only). Workaround: keep using the Leap tracker, but mount it on the desk where it **cannot see your keyboard and mouse** — for example, high enough that it only sees you when you wave at the camera. Then Leap handles the waving, NerdaTrack drives the typing/mouse hands, and the two stop fighting.
-- **Right-hand arm look depends on your avatar's sitting pose.** The arm angles are sent relative to the avatar's chest, so a reclined sitting pose makes "forward" reach up and down instead of staying at table height. Use the tuner's *Sweep mouse hand* + *Body lean fix* sliders to level it out.
-- **Mouse movement is wrist-first by design:** the forearm stays put while the mouse is within the wrist's range (config `wrist_range_x/y`); beyond it, the forearm follows. Tune the ranges to taste.
-- **One keyboard layout** (`us-ansi`) so far; ISO/60/75% layouts are data-only follow-ups.
+- **Your avatar's fingers can leak what you type.** The tracking is deterministic: the same key always moves the same finger the same way. So in theory someone can study the video of your stream and work out which keys you pressed, passwords included. Bad look for something with this name. Tracked in [#1](https://github.com/nerdaxic/nerdatrack/issues/1). **Workaround:** keep the fingers off stream while you type anything sensitive. **Planned fix:** now and then animate a neighbouring key's finger instead (an L that looks like an O), so the video no longer matches what you typed.
+- **VNyan's UltraLeap tracking wins over this.** If UltraLeap sees your hands, VNyan uses that and ignores NerdaTrack (in the current version at least). **Workaround:** keep UltraLeap, but place it on the desk facing you, so it can't see your keyboard and mouse and only sees you when you wave at the camera. Leap does the waving, NerdaTrack does the typing.
+- **The arm height depends on your avatar's sitting pose.** Arm angles are sent relative to the chest. If the avatar leans back, "forward" on the mouse pad becomes up and down. In the tuner, press *Sweep mouse hand* and change *Body lean fix* until the hand slides along the table.
+- **Mouse movement comes from the wrist first.** The forearm stays put while the mouse is inside the wrist's range, and follows once you go past it. Change the range with `wrist_range_x/y`.
+- **One keyboard layout** (`us-ansi`). ISO, 60% and 75% only need table data, nobody has written it yet.
 
 ## 5. Development
 
@@ -218,20 +217,20 @@ The OSC/VMC wire format, the desk model, the finger table, and the quaternion ma
 
 ## Status
 
-**Early alpha.** Working end-to-end on the author's setup: fingers flex per key, hands rest on the modelled keyboard/mousepad, right hand follows the mouse, black keyboard rectangle sent as a VMC tracker, burst filter keeps dictation from spasming the avatar. Known follow-ups, in priority order:
+Early alpha. On my setup the fingers flex per key, the hands rest on the modelled keyboard and mouse pad, the right hand follows the mouse, and the burst filter keeps dictation from spasming the avatar. Still to do:
 
-1. **Calibration pass**: align the rectangle in VNyan (Tracker Mapping), then set the hand homes and arm angles in `config.toml`.
-2. **Leap Motion conflict**: VNyan's Leap layer outranks VMC, so when it sees hands it overrides them. Keep Leap's hand tracking off (or use it only for face/body) while NerdaTrack drives the hands.
-3. More keyboard layouts (ISO, 60/75%) — table data only.
-4. Mouse-button gestures (open/close hand, thumb).
-5. UI for layout + target host/port (currently the TOML config).
+1. **Calibration**: align the black rectangle in VNyan (Tracker Mapping), then set hand homes and arm angles in `config.toml` or the tuner.
+2. More keyboard layouts (ISO, 60/75%).
+3. Mouse-button gestures (open/close hand, thumb).
+4. A UI for layout and target host/port (it's a TOML file for now).
+5. The privacy fix for [#1](https://github.com/nerdaxic/nerdatrack/issues/1).
 
 Full pipeline, protocol and roadmap details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Contributing
 
-Pull requests welcome. The one rule that matters: **updates must not change how people's avatars behave with an unchanged config** — behaviour changes go behind opt-in settings. Full guidelines (including for AI-assisted contributions) in [CONTRIBUTING.md](CONTRIBUTING.md).
+Pull requests are welcome. One rule matters most: **an update must not change how anyone's avatar behaves with an unchanged config.** New behaviour goes behind an opt-in setting. The rest, including what I expect from AI-assisted code, is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-AGPL-3.0-or-later — see [LICENSE](LICENSE).
+AGPL-3.0-or-later - see [LICENSE](LICENSE).
